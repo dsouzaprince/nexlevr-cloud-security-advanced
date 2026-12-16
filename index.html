@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KaveriShield — Cloud Security Operations &amp; Architecture Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 1.5rem;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.25rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    h1 { font-size: 1.75rem; color: var(--accent); }
+    h2 { font-size: 1.25rem; margin-bottom: 1rem; color: var(--text); }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--ok);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+    }
+    .card h3 { font-size: 1rem; color: var(--accent); margin-bottom: 0.5rem; }
+    .metric { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    section { margin-bottom: 2.5rem; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); text-align: left; }
+    th, td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+    th { background: var(--surface-alt); color: var(--accent); font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    .rec-row { background: rgba(56, 189, 248, 0.08); }
+    ul { list-style: disc inside; color: var(--muted); }
+    li { margin-bottom: 0.4rem; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>KaveriShield Cloud Security Operations</h1>
+        <p class="muted">Nexlevr Cloud Security Advanced Track — Architecture &amp; DevSecOps Dashboard</p>
+      </div>
+      <span class="badge" aria-label="Pipeline status">CI/CD &amp; Backups: Active</span>
+    </header>
+
+    <main>
+      <section aria-labelledby="pipeline-heading">
+        <h2 id="pipeline-heading">Automated DevSecOps Pipeline Status</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>GitHub Pages CI/CD</h3>
+            <p class="metric">Auto-Deploy on Push</p>
+            <p class="muted">Runs pre-deploy HTML &amp; security checks on <code>main</code> before publishing via <code>actions/deploy-pages</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Scheduled Daily Backups</h3>
+            <p class="metric">02:00 UTC Cron</p>
+            <p class="muted">Creates compressed <code>.tar.gz</code> snapshot with SHA-256 verification and 30-day artifact retention.</p>
+          </article>
+          <article class="card">
+            <h3>Uptime &amp; Health Monitor</h3>
+            <p class="metric">Every 6 Hours</p>
+            <p class="muted">Verifies live HTTP 200 status and opens an automated GitHub Issue alert if downtime occurs.</p>
+          </article>
+        </div>
+      </section>
+
+      <section aria-labelledby="arch-heading">
+        <h2 id="arch-heading">Recommended Option A: Lean Managed PaaS + Object Storage</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>1. Website &amp; Frontend</h3>
+            <p class="muted">Cloudflare Pages / GitHub Pages ($0–$20/mo). Global CDN, auto-TLS, and zero server patching.</p>
+          </article>
+          <article class="card">
+            <h3>2. Application Backend</h3>
+            <p class="muted">Render / Railway / Fly.io ($7–$25/mo). Managed containers, auto-TLS, and pinned always-on instance.</p>
+          </article>
+          <article class="card">
+            <h3>3. Database</h3>
+            <p class="muted">Supabase / Neon PostgreSQL ($0–$25/mo). PgBouncer pooling, ap-south-1 residency, daily encrypted snapshots.</p>
+          </article>
+          <article class="card">
+            <h3>4. File Storage</h3>
+            <p class="muted">Cloudflare R2 / Backblaze B2 ($0–$10/mo). Private buckets, pre-signed URLs, and object versioning.</p>
+          </article>
+          <article class="card">
+            <h3>5. Email &amp; Auth</h3>
+            <p class="muted">Zoho Mail / Google Workspace + Resend ($6–$10/mo). Enforced SPF, DKIM, and DMARC policies.</p>
+          </article>
+        </div>
+      </section>
+
+      <section aria-labelledby="cost-heading">
+        <h2 id="cost-heading">Monthly Infrastructure Cost Comparison</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Architecture Option</th>
+                <th scope="col">Monthly Cost (USD)</th>
+                <th scope="col">Monthly Cost (INR)</th>
+                <th scope="col">Ops Overhead</th>
+                <th scope="col">Recommendation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="rec-row">
+                <td><strong>Option A: Lean Managed PaaS + Object Storage</strong></td>
+                <td>$13 – $90 / mo</td>
+                <td>₹1,105 – ₹7,650 / mo</td>
+                <td>Low (2–4 hrs/mo)</td>
+                <td><strong>Recommended</strong></td>
+              </tr>
+              <tr>
+                <td>Option B: Single/Dual Cloud VPS</td>
+                <td>$14 – $44 / mo</td>
+                <td>₹1,190 – ₹3,740 / mo</td>
+                <td>High (10–20 hrs/mo)</td>
+                <td>Budget-constrained teams with Linux ops</td>
+              </tr>
+              <tr>
+                <td>Option C: Full Cloud IaaS (AWS/GCP)</td>
+                <td>$33 – $130+ / mo</td>
+                <td>₹2,805 – ₹11,050+ / mo</td>
+                <td>High (15–30 hrs/mo)</td>
+                <td>Post-PMF / enterprise compliance</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="risk-heading">
+        <h2 id="risk-heading">Key Security Risks &amp; Mitigations</h2>
+        <div class="card">
+          <ul>
+            <li><strong>Public Storage Exposure:</strong> Enforce private object buckets, pre-signed URLs, and account-wide public access blocks.</li>
+            <li><strong>Email Spoofing &amp; Phishing:</strong> Configure strict SPF, DKIM, and DMARC (<code>p=quarantine</code>/<code>reject</code>) with isolated transactional domains.</li>
+            <li><strong>Backup Integrity &amp; Ransomware:</strong> Verify every daily archive with SHA-256 checksums and retain immutable offsite artifacts.</li>
+            <li><strong>Silent Downtime:</strong> Run 6-hourly HTTP health checks that automatically file GitHub Issue alerts on non-200 responses.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>KaveriShield Security Architecture &bull; Deployed via GitHub Actions &bull; Nexlevr Cloud Security Advanced Track</p>
+    </footer>
+  </div>
+</body>
+</html>
