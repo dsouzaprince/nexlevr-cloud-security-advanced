@@ -1,0 +1,142 @@
+name: Deploy, Backup & Uptime Monitor
+
+on:
+  push:
+    branches: ["main"]
+    paths-ignore:
+      - "backups/**"
+  schedule:
+    - cron: "0 2 * * *"
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  issues: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  pre-deploy-checks:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required deliverables exist
+        run: |
+          test -f index.html
+          test -f kaverishield_startup_hosting_plan.csv
+          test -f README.md
+
+      - name: Run HTML & security hygiene checks
+        run: |
+          grep -qi "<!DOCTYPE html>" index.html
+          grep -qi "<title>" index.html
+          if grep -rnE "(AKIA[0-9A-Z]{16}|-----BEGIN (RSA|EC|OPENSSH) PRIVATE KEY-----)" index.html kaverishield_startup_hosting_plan.csv README.md; then
+            echo "Potential secret detected!"
+            exit 1
+          fi
+          echo "Pre-deploy HTML and security checks passed."
+
+  deploy:
+    needs: pre-deploy-checks
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  backup:
+    if: (github.event_name == 'schedule' && github.event.schedule == '0 2 * * *') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create timestamped SHA-256 verified backup archive
+        id: archive
+        run: |
+          TS=$(date -u +"%Y%m%d-%H%M%S")
+          ARCHIVE="kaverishield-backup-${TS}.tar.gz"
+          mkdir -p /tmp/backup-out
+          tar --exclude='.git' --exclude='backups' -czf "/tmp/backup-out/${ARCHIVE}" .
+          (cd /tmp/backup-out && sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256" && sha256sum -c "${ARCHIVE}.sha256")
+          DIGEST=$(awk '{print $1}' "/tmp/backup-out/${ARCHIVE}.sha256")
+          echo "timestamp=${TS}" >> "$GITHUB_OUTPUT"
+          echo "archive=${ARCHIVE}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${DIGEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload retained backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaverishield-backup-${{ steps.archive.outputs.timestamp }}
+          path: /tmp/backup-out/
+          retention-days: 30
+
+      - name: Record backup metadata safely
+        run: |
+          mkdir -p backups
+          echo "${{ steps.archive.outputs.timestamp }} | ${{ steps.archive.outputs.archive }} | sha256:${{ steps.archive.outputs.sha256 }}" >> backups/backup-manifest.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backups/backup-manifest.txt
+          git commit -m "chore(backup): record snapshot ${{ steps.archive.outputs.timestamp }} [skip ci]" || exit 0
+          git tag -a "backup-${{ steps.archive.outputs.timestamp }}" -m "Verified backup ${{ steps.archive.outputs.sha256 }}"
+          git push origin main --tags
+
+  uptime-check:
+    if: (github.event_name == 'schedule' && github.event.schedule == '0 */6 * * *') || github.event_name == 'workflow_dispatch'
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve live GitHub Pages URL & check HTTP status
+        id: health
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PAGES_URL=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" "https://api.github.com/repos/${{ github.repository }}/pages" | jq -r '.html_url // empty')
+          if [ -z "${PAGES_URL}" ]; then
+            echo "status=000" >> "$GITHUB_OUTPUT"
+            echo "url=unavailable" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "${PAGES_URL}")
+          echo "status=${HTTP_CODE}" >> "$GITHUB_OUTPUT"
+          echo "url=${PAGES_URL}" >> "$GITHUB_OUTPUT"
+          echo "Checked ${PAGES_URL} -> HTTP ${HTTP_CODE}"
+
+      - name: Open GitHub Issue alert on unexpected HTTP status
+        if: steps.health.outputs.status != '200'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const status = '${{ steps.health.outputs.status }}';
+            const url = '${{ steps.health.outputs.url }}';
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `[Uptime Alert] Site health check returned HTTP ${status}`,
+              body: `Automated 6-hour uptime monitor detected an unexpected status.\n\n- **Target URL:** ${url}\n- **HTTP Status:** ${status}\n- **Workflow Run:** ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              labels: ['bug']
+            });
